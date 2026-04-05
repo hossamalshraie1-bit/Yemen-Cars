@@ -121,14 +121,35 @@ def send_custom_email_otp(email, otp, context="register"):
     </div>
     """
 
+    # --- ضبط إرسال الإيميل عبر Resend API (لضمان تخطي حظر السيرفرات السحابية) ---
+    resend_api_key = getattr(settings, 'RESEND_API_KEY', '')
+    resend_from_email = getattr(settings, 'RESEND_FROM_EMAIL', 'onboarding@resend.dev')
+    
+    api_url = "https://api.resend.com/emails"
+    headers = {
+        "Authorization": f"Bearer {resend_api_key}",
+        "Content-Type": "application/json"
+    }
+    payload = {
+        "from": resend_from_email,
+        "to": [email],
+        "subject": subject,
+        "html": html_message
+    }
+
     try:
-        send_mail(
-            subject=subject,
-            message=plain_message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[email],
-            html_message=html_message,
-            fail_silently=False,
-        )
+        # إرسال الطلب عبر الويب (API) بدلاً من الـ SMTP الممنوع في أغلب السيرفرات
+        response = requests.post(api_url, headers=headers, json=payload, timeout=15)
+        res_data = response.json()
+        print(f"Resend API Response: {res_data}")
+        
+        if response.status_code in [200, 201, 202, 204]:
+            return True
+        else:
+            # إذا فشل، نرفع الخطأ لكي يعرف النظام بذلك
+            raise Exception(f"Resend Error: {res_data}")
+
     except Exception as e:
-        print(f"Error sending email in utils: {str(e)}")
+        # طباعة الخطأ في سجلات السيرفر
+        print(f"CRITICAL ERROR: Failed to send email via Resend to {email}. Error: {str(e)}")
+        raise e
