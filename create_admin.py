@@ -12,7 +12,7 @@ User = get_user_model()
 # بيانات المسؤول
 username = "Hossam"        # اختر اسم المستخدم
 email = "hsamalshray86@gmail.com"  # البريد الإلكتروني
-password = "772893790!"    # كلمة مرور قوية
+password = "772893790"    # كلمة مرور قوية
 
 # التحقق إذا المستخدم موجود مسبقًا
 if not User.objects.filter(username=username).exists():
