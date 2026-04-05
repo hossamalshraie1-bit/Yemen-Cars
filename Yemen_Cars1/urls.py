@@ -35,7 +35,7 @@ else:
     # خيار بديل لتقديم صور السيارات والميديا في وضع الإنتاج (Production) 
     # يتم استخدامه في حال عدم ربط التطبيق بخدمة تخزين سحابية مثل AWS S3
     urlpatterns += [
-        re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+        # re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
         re_path(r'^static/(?P<path>.*)$', serve, {'document_root': settings.STATIC_ROOT}),
     ]
 
