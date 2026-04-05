@@ -130,5 +130,8 @@ def send_custom_email_otp(email, otp, context="register"):
             html_message=html_message,
             fail_silently=False,
         )
+        return True
     except Exception as e:
-        print(f"Error sending email in utils: {str(e)}")
+        # نقوم برفع الخطأ الحقيقي لكي لا تظهر رسالة "نجاح" وهمية في الفرونت إند
+        print(f"CRITICAL ERROR: Failed to send email to {email}. Error: {str(e)}")
+        raise e
