@@ -95,17 +95,15 @@ TEMPLATES = [
 WSGI_APPLICATION = 'Yemen_Cars1.wsgi.application'
 
 # --- 5. قاعدة البيانات (Database) ---
-# تستخدم env.db لتمكين التحويل السهل لمستقبلاً (مثل PostgreSQL)
+# تدعم هذه الطريقة القوية كلاً من الإعدادات اليدوية أو رابط DATABASE_URL المباشر من Render
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME'),
-        'USER': os.getenv('DB_USER'),
-        'PASSWORD': os.getenv('DB_PASS'),
-        'HOST': os.getenv('DB_HOST'),
-        'PORT': '5432',
-    }
+    'default': env.db('DATABASE_URL', default=f"postgres://{os.getenv('DB_USER')}:{os.getenv('DB_PASS')}@{os.getenv('DB_HOST')}:5432/{os.getenv('DB_NAME')}")
 }
+
+# في حالة عدم نجاح الربط التلقائي، يمكن استخدام مكتبة dj-database-url كبديل سريع
+import dj_database_url
+if os.getenv('DATABASE_URL'):
+    DATABASES['default'] = dj_database_url.config(conn_max_age=600, ssl_require=True)
 
 # --- 6. حماية كلمات المرور ---
 AUTH_PASSWORD_VALIDATORS = [
