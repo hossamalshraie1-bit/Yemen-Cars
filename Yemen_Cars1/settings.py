@@ -172,9 +172,11 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
-EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
-DEFAULT_FROM_EMAIL = f"Yemen Cars<{EMAIL_HOST_USER}>"
+EMAIL_TIMEOUT = 10  # بالثواني لمنع توقف السيرفر عند بطء الاستجابة
+
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='').strip()
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='').strip().replace(' ', '')
+DEFAULT_FROM_EMAIL = f"Yemen Cars <{EMAIL_HOST_USER}>"
 
 # --- 11. إعدادات JWT المتقدمة والمؤمنة (Advanced SimpleJWT) ---
 SIMPLE_JWT = {
