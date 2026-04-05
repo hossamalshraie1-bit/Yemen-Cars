@@ -168,15 +168,21 @@ if not DEBUG:
     # SECURE_SSL_REDIRECT = True # قم بتفعيلها إذا كان لديك SSL بعد إضافة النطاق
 
 # --- 13. إعدادات البريد الإلكتروني (Email Setup) ---
+# --- 13. إعدادات البريد الإلكتروني الجديدة (Resend API) لضمان الوصول 🚀 ---
+RESEND_API_KEY = env('RESEND_API_KEY', default='')
+# إيميل المرسل (استخدم onboarding@resend.dev إذا لم تملك دومين موثق بعد)
+RESEND_FROM_EMAIL = env('RESEND_FROM_EMAIL', default='onboarding@resend.dev')
+
+# إعدادات Gmail الأصلية (كمسار بديل فقط)
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_TIMEOUT = 10  # بالثواني لمنع توقف السيرفر عند بطء الاستجابة
-
+EMAIL_PORT = 465
+EMAIL_USE_SSL = True
+EMAIL_TIMEOUT = 10
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='').strip()
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='').strip().replace(' ', '')
 DEFAULT_FROM_EMAIL = f"Yemen Cars <{EMAIL_HOST_USER}>"
+
 
 # --- 11. إعدادات JWT المتقدمة والمؤمنة (Advanced SimpleJWT) ---
 SIMPLE_JWT = {
