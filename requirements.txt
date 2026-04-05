@@ -10,3 +10,4 @@ gunicorn
 whitenoise
 Pillow
 dj-database-url
+requests
