@@ -121,35 +121,27 @@ def send_custom_email_otp(email, otp, context="register"):
     </div>
     """
 
-    # --- ضبط إرسال الإيميل عبر Resend API (لضمان تخطي حظر السيرفرات السحابية) ---
-    resend_api_key = getattr(settings, 'RESEND_API_KEY', '')
-    resend_from_email = getattr(settings, 'RESEND_FROM_EMAIL', 'onboarding@resend.dev')
+    # --- الحل الذهبي: إرسال الإيميل عبر جسر جوجل (تخطي حظر SMTP ودومين Resend) ---
+    bridge_url = getattr(settings, 'GOOGLE_MAIL_BRIDGE_URL', '')
     
-    api_url = "https://api.resend.com/emails"
-    headers = {
-        "Authorization": f"Bearer {resend_api_key}",
-        "Content-Type": "application/json"
-    }
     payload = {
-        "from": resend_from_email,
-        "to": [email],
+        "to": email,
         "subject": subject,
         "html": html_message
     }
 
     try:
-        # إرسال الطلب عبر الويب (API) بدلاً من الـ SMTP الممنوع في أغلب السيرفرات
-        response = requests.post(api_url, headers=headers, json=payload, timeout=15)
-        res_data = response.json()
-        print(f"Resend API Response: {res_data}")
+        # إرسال الطلب عبر جسر جوجل (HTTP POST) - سيعمل من أي مكان في العالم ومجاناً تماماً
+        response = requests.post(bridge_url, json=payload, timeout=25)
         
-        if response.status_code in [200, 201, 202, 204]:
+        # جسر جوجل يرجع نص "Success" عند النجاح كما برمجناه
+        if "Success" in response.text or response.status_code == 200:
+            print(f"Email successfully sent to {email} via Google Bridge")
             return True
         else:
-            # إذا فشل، نرفع الخطأ لكي يعرف النظام بذلك
-            raise Exception(f"Resend Error: {res_data}")
+            raise Exception(f"Bridge Error: {response.text}")
 
     except Exception as e:
-        # طباعة الخطأ في سجلات السيرفر
-        print(f"CRITICAL ERROR: Failed to send email via Resend to {email}. Error: {str(e)}")
-        raise e
+        print(f"CRITICAL ERROR: Failed to send email via Google Bridge to {email}. Error: {str(e)}")
+        raise e
+
