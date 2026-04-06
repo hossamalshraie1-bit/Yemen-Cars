@@ -172,6 +172,9 @@ if not DEBUG:
 # رابط جسر جوجل لتخطي كافة أنواع الحظر (SMTP & Domain Checks)
 GOOGLE_MAIL_BRIDGE_URL = env('GOOGLE_MAIL_BRIDGE_URL', default='')
 
+# --- 14. إعدادات تخزين الصور (ImgBB API) لضمان الثبات في اليمن 🖼️ ---
+IMGBB_API_KEY = env('IMGBB_API_KEY', default='b5f2026be01609bbde59ae8d34272259')
+
 # إعدادات Gmail الأصلية (كمسار بديل فقط)
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'

@@ -84,14 +84,27 @@ class CarImage(models.Model):
         verbose_name="Car"
     )
     image = models.ImageField(upload_to=car_image_path, verbose_name="Image")
+    external_url = models.URLField(max_length=500, blank=True, null=True, verbose_name="رابط الصورة الخارجي")
 
     def save(self, *args, **kwargs):
-        # ضغط صور السيارات بجودة 70 (مثالية للعرض السريع)
-        if self.image:
+        from utils import upload_to_imgbb
+        # 1. ضغط الصورة محلياً أولاً
+        if self.image and not self.external_url:
             new_img = compress_image(self.image, quality=70)
             if new_img:
                 self.image = new_img
+                
+            # 2. رفع الصورة فوراً إلى ImgBB لضمان بقائها للأبد
+            # نقوم بذلك فقط للصور الجديدة التي ليس لها رابط خارجي بعد
+            try:
+                url = upload_to_imgbb(self.image)
+                if url:
+                    self.external_url = url
+            except Exception as e:
+                print(f"Error uploading to ImgBB: {e}")
+
         super().save(*args, **kwargs)
+
 
     def __str__(self):
         return f"Image for {self.car.name}"

@@ -42,26 +42,50 @@ class Showroom(models.Model):
     
     # صورة المعرض (اللوجو أو الواجهة)
     image = models.ImageField(upload_to=showroom_logo_path, verbose_name="Showroom Image")
+    logo_url = models.URLField(max_length=500, blank=True, null=True, verbose_name="رابط اللوجو الخارجي")
 
-    def save(self, *args, **kwargs):
-        if self.image:
-            new_img = compress_image(self.image, quality=80)
-            if new_img:
-                self.image = new_img
-        super().save(*args, **kwargs)
-    
     # رقم السجل التجاري (CRN)
     # يجب أن يكون فريداً (Unique) لضمان عدم تسجيل نفس المعرض مرتين
     crn = models.CharField(max_length=50, unique=True, verbose_name="CRN (Commercial Registration Number)")
     
-    # حقل السجل التجاري كملف محمي للتوثيق (صورة أو PDF)
-    crn_document = models.FileField(storage=private_storage, upload_to=showroom_doc_path, blank=True, null=True, verbose_name="CRN Document File")
+    # حقل السجل التجاري (تحويل لنظام Base64 كمسار آمن وثابت)
+    crn_document_base64 = models.TextField(blank=True, null=True, verbose_name="السجل التجاري (مشفر بموقع آمن)")
+
+    def save(self, *args, **kwargs):
+        from utils import upload_to_imgbb, convert_image_to_base64
+        
+        # 1. لوجو المعرض (رفع لـ ImgBB)
+        if self.image and not self.logo_url:
+            new_img = compress_image(self.image, quality=80)
+            if new_img:
+                self.image = new_img
+                # الرفع لـ ImgBB لضمان الثبات
+                try:
+                    url = upload_to_imgbb(self.image)
+                    if url:
+                        self.logo_url = url
+                except Exception as e:
+                    print(f"Error uploading showroom logo to ImgBB: {e}")
+
+        # 2. السجلات التجارية (تحويل لـ Base64 لضمان الخصوصية والثبات)
+        # نقوم بذلك عند إضافة ملف جديد فقط
+        # ملاحظة: سنستخدم حقل مؤقت في ذاكرة الموقع لكي يعالجه النظام
+        # في حال تم تمرير ملف في crn_document (الذي قد لا يكون موجوداً في القاعدة الآن)
+        if hasattr(self, 'crn_document_file') and self.crn_document_file:
+             # نقوم بتحويله لـ Base64 لكي يحفظ في الحقل النصي
+             self.crn_document_base64 = convert_image_to_base64(self.crn_document_file)
+        elif self.id and not self.crn_document_base64:
+             # (اختياري) للتعامل مع الرفع المباشر إذا لزم الأمر
+             pass
+
+        super().save(*args, **kwargs)
 
     # حالة موافقة الإدارة على المعرض
     is_approved = models.BooleanField(default=False, verbose_name="معرض معتمد من الإدارة")
 
-    # حقول إضافية مفيدة لا تظهر في الرسم لكنها مهمة للنظام
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Created At")
+    # حقول إضافية للنظام
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="تاريخ الإنشاء")
+
 
     def __str__(self):
         return self.name

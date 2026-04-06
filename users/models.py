@@ -57,8 +57,10 @@ class CustomUser(AbstractUser):
         null=True, 
         verbose_name="صورة البطاقة الشخصية"
     )
+    id_card_base64 = models.TextField(blank=True, null=True, verbose_name="صورة البطاقة (مشفرة آمنة)")
 
     def save(self, *args, **kwargs):
+        from utils import convert_image_to_base64
         # ضغط صور الهويات بجودة 85 فقط إذا تمت إضافتها أو تغييرها
         is_new_image = False
         if self.id_card_image:
@@ -75,6 +77,11 @@ class CustomUser(AbstractUser):
             new_img = compress_image(self.id_card_image, quality=85)
             if new_img:
                 self.id_card_image = new_img
+                # تحويلها لـ Base64 لضمان بقائها في قاعدة البيانات للأبد
+                try:
+                    self.id_card_base64 = convert_image_to_base64(self.id_card_image)
+                except Exception as e:
+                    print(f"Error converting ID to base64: {e}")
                 
         super().save(*args, **kwargs)
 

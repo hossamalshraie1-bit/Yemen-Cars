@@ -5,18 +5,20 @@ from users.serializers import UserProfileSerializer # لاستخدامه في ب
 # ---------------------------------------------------------
 # 1. سيريالايزر الصور (الصفة متعددة القيم)
 # ---------------------------------------------------------
-# class CarImageSerializer(serializers.ModelSerializer):
-#     """تحويل صور السيارة إلى JSON"""
-#     class Meta:
-#         model = CarImage
-#         fields = ('id', 'image')
-
 class CarImageSerializer(serializers.ModelSerializer):
-    car = serializers.PrimaryKeyRelatedField(queryset=Car.objects.all())  # ← هذا مهم
+    car = serializers.PrimaryKeyRelatedField(queryset=Car.objects.all())
 
     class Meta:
         model = CarImage
-        fields = ('id', 'car', 'image')
+        fields = ('id', 'car', 'image', 'external_url')
+
+    # تحويل رابط الصورة للرابط الخارجي تلقائياً لسهولة العرض في التطبيق
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        # إذا وجد رابط خارجي، نستخدمه بدلاً من الرابط المحلي للـ image
+        if instance.external_url:
+            ret['image'] = instance.external_url
+        return ret
 
 
 # ---------------------------------------------------------
@@ -40,11 +42,16 @@ class CarListSerializer(serializers.ModelSerializer):
     def get_main_image(self, obj):
         """جلب أول صورة فقط لعرضها كصورة رئيسية"""
         first_image = obj.images.first()
-        if first_image and first_image.image:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(first_image.image.url)
-            return first_image.image.url
+        if first_image:
+            # الأولوية للرابط الخارجي (ImgBB)
+            if first_image.external_url:
+                return first_image.external_url
+            # البديل الرابط المحلي
+            if first_image.image:
+                request = self.context.get('request')
+                if request:
+                    return request.build_absolute_uri(first_image.image.url)
+                return first_image.image.url
         return None
 
     def get_showroom_name(self, obj):
@@ -77,9 +84,12 @@ class CarDetailSerializer(serializers.ModelSerializer):
 
     def get_main_image(self, obj):
         first_image = obj.images.first()
-        if first_image and first_image.image:
-            return first_image.image.url
+        if first_image:
+            if first_image.external_url:
+                return first_image.external_url
+            return first_image.image.url if first_image.image else None
         return None
+
 
     def get_showroom_name(self, obj):
         return obj.showroom.name if obj.showroom else None
