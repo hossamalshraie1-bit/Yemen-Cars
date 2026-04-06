@@ -43,16 +43,25 @@ class CarListSerializer(serializers.ModelSerializer):
         """جلب أول صورة مخزنة في القاعدة كـ Base64"""
         first_image = obj.images.first()
         if first_image:
-            # الأولوية للبيانات المخزنة في القاعدة
+            # 1. الأولوية المطلقة للبيانات المخزنة نصياً في القاعدة (Base64)
             if first_image.image_base64:
                 return first_image.image_base64
-            # كخيار أخير في حال وجود صورة قديمة على السيرفر
+            
+            # 2. كخيار أخير: التحقق من وجود ملف في السيرفر (Render)
             if first_image.image:
-                request = self.context.get('request')
-                if request:
-                    return request.build_absolute_uri(first_image.image.url)
-                return first_image.image.url
+                try:
+                    # نتأكد برمجياً أن الملف موجود فعلاً وليس مجرد اسم في القاعدة
+                    if first_image.image.storage.exists(first_image.image.name):
+                        request = self.context.get('request')
+                        if request:
+                            return request.build_absolute_uri(first_image.image.url)
+                        return first_image.image.url
+                except Exception:
+                    pass
+        
+        # إذا وصلنا هنا، يعني "لا توجد صورة حقيقية" بتاتاً
         return None
+
 
     def get_showroom_name(self, obj):
         if obj.showroom:
