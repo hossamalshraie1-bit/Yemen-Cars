@@ -40,13 +40,13 @@ class CarListSerializer(serializers.ModelSerializer):
         )
 
     def get_main_image(self, obj):
-        """جلب أول صورة فقط لعرضها كصورة رئيسية"""
+        """جلب أول صورة مخزنة في القاعدة كـ Base64"""
         first_image = obj.images.first()
         if first_image:
-            # الأولوية للرابط الخارجي (ImgBB)
-            if first_image.external_url:
-                return first_image.external_url
-            # البديل الرابط المحلي
+            # الأولوية للبيانات المخزنة في القاعدة
+            if first_image.image_base64:
+                return first_image.image_base64
+            # كخيار أخير في حال وجود صورة قديمة على السيرفر
             if first_image.image:
                 request = self.context.get('request')
                 if request:
@@ -85,8 +85,8 @@ class CarDetailSerializer(serializers.ModelSerializer):
     def get_main_image(self, obj):
         first_image = obj.images.first()
         if first_image:
-            if first_image.external_url:
-                return first_image.external_url
+            if first_image.image_base64:
+                return first_image.image_base64
             return first_image.image.url if first_image.image else None
         return None
 
