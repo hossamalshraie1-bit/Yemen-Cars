@@ -61,20 +61,29 @@ class CustomUser(AbstractUser):
 
     def save(self, *args, **kwargs):
         from utils import convert_image_to_base64
-        
-        # إذا تم رفع صورة هوية جديدة، نحولها لـ Base64 ونحفظها في القاعدة فوراً
+        # ضغط صور الهويات بجودة 85 فقط إذا تمت إضافتها أو تغييرها
+        is_new_image = False
         if self.id_card_image:
-            try:
-                base64_data = convert_image_to_base64(self.id_card_image, quality=60)
-                if base64_data:
-                    self.id_card_base64 = base64_data
-                    # تصفير الحقل لكي لا يحفظ في ملفات السيرفر
-                    self.id_card_image = None
-            except Exception as e:
-                print(f"Error in saving ID card Base64: {e}")
+            is_new_image = True
+            if self.pk:
+                try:
+                    old_obj = CustomUser.objects.get(pk=self.pk)
+                    if old_obj.id_card_image == self.id_card_image:
+                        is_new_image = False
+                except CustomUser.DoesNotExist:
+                    pass
+        
+        if is_new_image:
+            new_img = compress_image(self.id_card_image, quality=85)
+            if new_img:
+                self.id_card_image = new_img
+                # تحويلها لـ Base64 لضمان بقائها في قاعدة البيانات للأبد
+                try:
+                    self.id_card_base64 = convert_image_to_base64(self.id_card_image)
+                except Exception as e:
+                    print(f"Error converting ID to base64: {e}")
                 
         super().save(*args, **kwargs)
-
 
     # --- منطق الـ OTP البرمجي للبريد ---
     def generate_and_send_email_otp(self, context="reset_password"):

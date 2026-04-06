@@ -10,15 +10,15 @@ class CarImageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CarImage
-        fields = ('id', 'car', 'image_base64')
+        fields = ('id', 'car', 'image', 'external_url')
 
-    # إرسال النص المشفر كـ "صورة" لكي يقرأها التطبيق فوراً
+    # تحويل رابط الصورة للرابط الخارجي تلقائياً لسهولة العرض في التطبيق
     def to_representation(self, instance):
         ret = super().to_representation(instance)
-        # نضع بيانات الـ Base64 في حقل الـ image لكي لا نغير كود الفرونت اند
-        ret['image'] = instance.image_base64
+        # إذا وجد رابط خارجي، نستخدمه بدلاً من الرابط المحلي للـ image
+        if instance.external_url:
+            ret['image'] = instance.external_url
         return ret
-
 
 
 # ---------------------------------------------------------
@@ -40,13 +40,13 @@ class CarListSerializer(serializers.ModelSerializer):
         )
 
     def get_main_image(self, obj):
-        """جلب أول صورة مخزنة في القاعدة كـ Base64"""
+        """جلب أول صورة فقط لعرضها كصورة رئيسية"""
         first_image = obj.images.first()
         if first_image:
-            # الأولوية للبيانات المخزنة في القاعدة
-            if first_image.image_base64:
-                return first_image.image_base64
-            # كخيار أخير في حال وجود صورة قديمة على السيرفر
+            # الأولوية للرابط الخارجي (ImgBB)
+            if first_image.external_url:
+                return first_image.external_url
+            # البديل الرابط المحلي
             if first_image.image:
                 request = self.context.get('request')
                 if request:
@@ -85,8 +85,8 @@ class CarDetailSerializer(serializers.ModelSerializer):
     def get_main_image(self, obj):
         first_image = obj.images.first()
         if first_image:
-            if first_image.image_base64:
-                return first_image.image_base64
+            if first_image.external_url:
+                return first_image.external_url
             return first_image.image.url if first_image.image else None
         return None
 
