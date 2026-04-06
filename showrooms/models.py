@@ -54,8 +54,18 @@ class Showroom(models.Model):
     def save(self, *args, **kwargs):
         from utils import upload_to_imgbb, convert_image_to_base64
         
-        # 1. لوجو المعرض (رفع لـ ImgBB)
-        if self.image and not self.logo_url:
+        # التأكد من تغيير الصورة (لتحديث الرابط الخارجي عند تغيير اللوجو)
+        is_new_logo = False
+        if self.image:
+            if not self.pk:
+                is_new_logo = True
+            else:
+                old_instance = Showroom.objects.get(pk=self.pk)
+                if old_instance.image != self.image:
+                    is_new_logo = True
+
+        # 1. لوجو المعرض (رفع لـ ImgBB عند الإضافة أو التغيير)
+        if is_new_logo:
             new_img = compress_image(self.image, quality=80)
             if new_img:
                 self.image = new_img
@@ -68,17 +78,11 @@ class Showroom(models.Model):
                     print(f"Error uploading showroom logo to ImgBB: {e}")
 
         # 2. السجلات التجارية (تحويل لـ Base64 لضمان الخصوصية والثبات)
-        # نقوم بذلك عند إضافة ملف جديد فقط
-        # ملاحظة: سنستخدم حقل مؤقت في ذاكرة الموقع لكي يعالجه النظام
-        # في حال تم تمرير ملف في crn_document (الذي قد لا يكون موجوداً في القاعدة الآن)
         if hasattr(self, 'crn_document_file') and self.crn_document_file:
-             # نقوم بتحويله لـ Base64 لكي يحفظ في الحقل النصي
              self.crn_document_base64 = convert_image_to_base64(self.crn_document_file)
-        elif self.id and not self.crn_document_base64:
-             # (اختياري) للتعامل مع الرفع المباشر إذا لزم الأمر
-             pass
 
         super().save(*args, **kwargs)
+
 
     # حالة موافقة الإدارة على المعرض
     is_approved = models.BooleanField(default=False, verbose_name="معرض معتمد من الإدارة")

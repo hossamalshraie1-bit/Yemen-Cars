@@ -88,14 +88,24 @@ class CarImage(models.Model):
 
     def save(self, *args, **kwargs):
         from utils import upload_to_imgbb
-        # 1. ضغط الصورة محلياً أولاً
-        if self.image and not self.external_url:
+        
+        # التأكد مما إذا كانت الصورة قد تغيرت (للمنع من الرفع المتكرر لنفس الصورة)
+        is_new_image = False
+        if self.image:
+            if not self.pk: # كائن جديد تماماً
+                is_new_image = True
+            else:
+                old_instance = CarImage.objects.get(pk=self.pk)
+                if old_instance.image != self.image:
+                    is_new_image = True
+
+        # 1. ضغط الصورة محلياً
+        if is_new_image:
             new_img = compress_image(self.image, quality=70)
             if new_img:
                 self.image = new_img
                 
-            # 2. رفع الصورة فوراً إلى ImgBB لضمان بقائها للأبد
-            # نقوم بذلك فقط للصور الجديدة التي ليس لها رابط خارجي بعد
+            # 2. رفع الصورة الجديدة فوراً إلى ImgBB وتحديث الرابط
             try:
                 url = upload_to_imgbb(self.image)
                 if url:
@@ -104,6 +114,7 @@ class CarImage(models.Model):
                 print(f"Error uploading to ImgBB: {e}")
 
         super().save(*args, **kwargs)
+
 
 
     def __str__(self):
