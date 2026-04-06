@@ -10,13 +10,13 @@ class ShowroomListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Showroom
-        fields = ('id', 'name', 'image', 'logo_url', 'location', 'phone1', 'cars_count', 'is_approved')
+        fields = ('id', 'name', 'image', 'logo_base64', 'location', 'phone1', 'cars_count', 'is_approved')
 
-    # تحويل الرابط للرابط الخارجي تلقائياً
+    # إرسال الصورة من القاعدة مباشرة
     def to_representation(self, instance):
         ret = super().to_representation(instance)
-        if instance.logo_url:
-            ret['image'] = instance.logo_url
+        if instance.logo_base64:
+            ret['image'] = instance.logo_base64
         return ret
 
 
@@ -32,20 +32,20 @@ class ShowroomDetailSerializer(serializers.ModelSerializer):
         model = Showroom
         fields = (
             'id', 'name', 'phone1', 'phone2', 
-            'location', 'image', 'logo_url', 'crn', 'crn_document_base64', 'crn_document_url', 'created_at', 'managers', 'is_approved'
+            'location', 'image', 'logo_base64', 'crn', 'crn_document_base64', 'crn_document_url', 'created_at', 'managers', 'is_approved'
         )
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
-        if instance.logo_url:
-            ret['image'] = instance.logo_url
+        if instance.logo_base64:
+            ret['image'] = instance.logo_base64
         return ret
 
     def get_crn_document_url(self, obj):
-        """إذا كان لدينا نسخة Base64 في القاعدة، نرجعها مباشرة كـ Data URI"""
         if obj.crn_document_base64:
             return obj.crn_document_base64
         return None
+
 
 
 

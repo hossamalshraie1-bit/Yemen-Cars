@@ -10,15 +10,15 @@ class CarImageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CarImage
-        fields = ('id', 'car', 'image', 'external_url')
+        fields = ('id', 'car', 'image_base64')
 
-    # تحويل رابط الصورة للرابط الخارجي تلقائياً لسهولة العرض في التطبيق
+    # إرسال النص المشفر كـ "صورة" لكي يقرأها التطبيق فوراً
     def to_representation(self, instance):
         ret = super().to_representation(instance)
-        # إذا وجد رابط خارجي، نستخدمه بدلاً من الرابط المحلي للـ image
-        if instance.external_url:
-            ret['image'] = instance.external_url
+        # نضع بيانات الـ Base64 في حقل الـ image لكي لا نغير كود الفرونت اند
+        ret['image'] = instance.image_base64
         return ret
+
 
 
 # ---------------------------------------------------------

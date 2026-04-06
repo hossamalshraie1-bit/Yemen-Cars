@@ -145,56 +145,31 @@ def send_custom_email_otp(email, otp, context="register"):
         print(f"CRITICAL ERROR: Failed to send email via Google Bridge to {email}. Error: {str(e)}")
         raise e
 
-# --- 4. دالة رفع الصور إلى ImgBB (لحل مشكلة صور السيارات والمعارض) ---
-def upload_to_imgbb(image_file):
+# --- 5. دالة تحويل الصور إلى Base64 المطور (أكثر استقراراً ونظافة) ---
+def convert_image_to_base64(image_file, quality=60):
     """
-    ترفع الصورة إلى ImgBB وترجع الرابط المباشر لها.
-    """
-    api_key = getattr(settings, 'IMGBB_API_KEY', '')
-    if not api_key:
-        print("Warning: IMGBB_API_KEY is not set.")
-        return None
-
-    url = "https://api.imgbb.com/1/upload"
-    
-    # تحويل الملف إلى تنسيق يمكن إرساله عبر الطلب
-    try:
-        # نقوم بقراءة محتوى الملف
-        image_file.seek(0)
-        files = {
-            'image': image_file.read()
-        }
-        payload = {
-            'key': api_key,
-        }
-        
-        response = requests.post(url, data=payload, files=files, timeout=30)
-        res_data = response.json()
-        
-        if response.status_code == 200 and res_data['success']:
-            # إرجاع الرابط المباشر للصورة
-            return res_data['data']['url']
-        else:
-            print(f"ImgBB Error: {res_data}")
-            return None
-    except Exception as e:
-        print(f"Failed to upload to ImgBB: {str(e)}")
-        return None
-
-# --- 5. دالة تحويل الصور إلى Base64 (لحفظ صور الهوية في قاعدة البيانات) ---
-def convert_image_to_base64(image_file):
-    """
-    تحول الصورة إلى نص Base64 لتخزينها مباشرة في قاعدة البيانات (Private Storage).
+    تقوم بضغط الصورة أولاً ثم تحويلها لنص Base64 لضمان أقل حجم في قاعدة البيانات.
     """
     import base64
+    from io import BytesIO
+    from PIL import Image
+    
     try:
-        image_file.seek(0)
-        encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
-        # إرجاع النص مع البادئة المناسبة لكي يفهمها المتصفح كصورة
-        # نفترض أنها WebP لأننا نقوم بضغطها قبل الاستدعاء
+        # 1. ضغط الصورة لتقليل حجم النص المخزن
+        img = Image.open(image_file)
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+            
+        output = BytesIO()
+        img.save(output, format='WebP', quality=quality, optimize=True)
+        output.seek(0)
+        
+        # 2. التشفير لنص Base64
+        encoded_string = base64.b64encode(output.read()).decode('utf-8')
         return f"data:image/webp;base64,{encoded_string}"
     except Exception as e:
-        print(f"Failed to convert image to Base64: {str(e)}")
+        print(f"CRITICAL ERROR in Base64 conversion: {str(e)}")
         return None
+
 
 
