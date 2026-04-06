@@ -10,7 +10,7 @@ class CarImageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CarImage
-        fields = ('id', 'car', 'image_base64')
+        fields = ('id', 'car', 'image', 'image_base64') # أعدنا حقل image لاستقبال الملفات
 
     # إرسال النص المشفر كـ "صورة" لكي يقرأها التطبيق فوراً
     def to_representation(self, instance):
@@ -18,6 +18,7 @@ class CarImageSerializer(serializers.ModelSerializer):
         # نضع بيانات الـ Base64 في حقل الـ image لكي لا نغير كود الفرونت اند
         ret['image'] = instance.image_base64
         return ret
+
 
 
 
