@@ -10,7 +10,7 @@ class CarImageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CarImage
-        fields = ('id', 'car', 'image', 'image_base64') # أعدنا حقل image لاستقبال الملفات
+        fields = ('id', 'car', 'image_base64')
 
     # إرسال النص المشفر كـ "صورة" لكي يقرأها التطبيق فوراً
     def to_representation(self, instance):
@@ -18,7 +18,6 @@ class CarImageSerializer(serializers.ModelSerializer):
         # نضع بيانات الـ Base64 في حقل الـ image لكي لا نغير كود الفرونت اند
         ret['image'] = instance.image_base64
         return ret
-
 
 
 
@@ -44,25 +43,16 @@ class CarListSerializer(serializers.ModelSerializer):
         """جلب أول صورة مخزنة في القاعدة كـ Base64"""
         first_image = obj.images.first()
         if first_image:
-            # 1. الأولوية المطلقة للبيانات المخزنة نصياً في القاعدة (Base64)
+            # الأولوية للبيانات المخزنة في القاعدة
             if first_image.image_base64:
                 return first_image.image_base64
-            
-            # 2. كخيار أخير: التحقق من وجود ملف في السيرفر (Render)
+            # كخيار أخير في حال وجود صورة قديمة على السيرفر
             if first_image.image:
-                try:
-                    # نتأكد برمجياً أن الملف موجود فعلاً وليس مجرد اسم في القاعدة
-                    if first_image.image.storage.exists(first_image.image.name):
-                        request = self.context.get('request')
-                        if request:
-                            return request.build_absolute_uri(first_image.image.url)
-                        return first_image.image.url
-                except Exception:
-                    pass
-        
-        # إذا وصلنا هنا، يعني "لا توجد صورة حقيقية" بتاتاً
+                request = self.context.get('request')
+                if request:
+                    return request.build_absolute_uri(first_image.image.url)
+                return first_image.image.url
         return None
-
 
     def get_showroom_name(self, obj):
         if obj.showroom:

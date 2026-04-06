@@ -41,7 +41,6 @@ class ShowroomDetailSerializer(serializers.ModelSerializer):
             ret['image'] = instance.logo_base64
         return ret
 
-
     def get_crn_document_url(self, obj):
         if obj.crn_document_base64:
             return obj.crn_document_base64

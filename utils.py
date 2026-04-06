@@ -146,34 +146,30 @@ def send_custom_email_otp(email, otp, context="register"):
         raise e
 
 # --- 5. دالة تحويل الصور إلى Base64 المطور (أكثر استقراراً ونظافة) ---
-def convert_image_to_base64(image_file, quality=70):
+def convert_image_to_base64(image_file, quality=60):
     """
-    تقوم بضغط الصورة أولاً وتحويلها لتنسيق JPEG التقليدي لضمان الظهور في كل الأجهزة.
+    تقوم بضغط الصورة أولاً ثم تحويلها لنص Base64 لضمان أقل حجم في قاعدة البيانات.
     """
     import base64
     from io import BytesIO
     from PIL import Image
     
     try:
-        # 1. فتح الصورة وضمان أنها في نمط RGB (ضروري لـ JPEG)
+        # 1. ضغط الصورة لتقليل حجم النص المخزن
         img = Image.open(image_file)
         if img.mode in ("RGBA", "P"):
             img = img.convert("RGB")
-        elif img.mode != "RGB":
-            img = img.convert("RGB")
             
         output = BytesIO()
-        # نستخدم JPEG لضمان التوافق المطلق مع كل أجهزة الأندرويد في اليمن
-        img.save(output, format='JPEG', quality=quality, optimize=True)
+        img.save(output, format='WebP', quality=quality, optimize=True)
         output.seek(0)
         
-        # 2. التشفير لنص Base64 مع الرأسية المناسبة لـ JPEG
+        # 2. التشفير لنص Base64
         encoded_string = base64.b64encode(output.read()).decode('utf-8')
-        return f"data:image/jpeg;base64,{encoded_string}"
+        return f"data:image/webp;base64,{encoded_string}"
     except Exception as e:
-        print(f"CRITICAL ERROR in Base64 conversion (JPEG): {str(e)}")
+        print(f"CRITICAL ERROR in Base64 conversion: {str(e)}")
         return None
-
 
 
 
