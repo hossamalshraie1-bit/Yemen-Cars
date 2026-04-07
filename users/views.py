@@ -232,7 +232,7 @@ class SubmitIdentityView(APIView):
         user.id_card_image = id_card_image
         user.is_phone_verified = False # إعادة تعيين لضمان التوثيق
         user.flag = False # إعادة تعيين لكي يراجعها الأدمن مرة أخرى
-        user.save()
+        user.save() # سيقوم الموديل تلقائياً بالتحويل لـ Base64 وحفظها
 
         # إرسال رمز التحقق للهاتف
         user.generate_and_send_otp()
@@ -280,16 +280,19 @@ class SubmitShowroomIdentityView(APIView):
             return Response({"error": "رقم السجل التجاري موجود مسبقاً."}, status=status.HTTP_400_BAD_REQUEST)
 
         # إنشاء المعرض بحالة (غير موافق عليه)
-        showroom = Showroom.objects.create(
+        # ملاحظة: نستخدم crn_document_file لكي يعالجه الموديل ويحوله لـ Base64
+        showroom = Showroom(
             name=showroom_name,
             location=location,
             crn=crn,
-            crn_document=crn_document,
             image=showroom_image,
             phone1=phone1,
             phone2=phone2,
             is_approved=False
         )
+        # نمرر الملف للموديل بشكل مؤقت ليقوم بحفظه كـ Base64
+        showroom.crn_document_file = crn_document
+        showroom.save()
 
         user.showroom = showroom
         user.phone = phone
@@ -306,6 +309,7 @@ class SubmitShowroomIdentityView(APIView):
         return Response({
             "detail": "تم التسجيل بنجاح. يرجى تأكيد هاتفك ليتم مراجعة طلبك من قبل الإدارة."
         }, status=status.HTTP_200_OK)
+
 
 class RequestOTPView(APIView):
     """
