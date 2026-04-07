@@ -47,12 +47,15 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         # إضافة بيانات إضافية في الرد (Response) لتسهيل عمل الفرونت إند
         data['user'] = {
             'id': self.user.id,
+            'username': self.user.username,
             'name': self.user.name,
+            'flag': self.user.flag,
             'is_verified': self.user.flag,
             'is_phone_verified': self.user.is_phone_verified,
             'is_email_verified': self.user.is_email_verified,
             'is_staff': self.user.is_staff,
             'user_level': self.user.user_level,
+            'showroom': self.user.showroom.id if self.user.showroom else None,
             'showroom_approved': self.user.showroom.is_approved if self.user.showroom else False,
             'is_pending_verification': self.user.is_pending_verification,
             'is_individual_pending': self.user.is_individual_pending,
