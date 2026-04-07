@@ -280,19 +280,17 @@ class SubmitShowroomIdentityView(APIView):
             return Response({"error": "رقم السجل التجاري موجود مسبقاً."}, status=status.HTTP_400_BAD_REQUEST)
 
         # إنشاء المعرض بحالة (غير موافق عليه)
-        # ملاحظة: نستخدم crn_document_file لكي يعالجه الموديل ويحوله لـ Base64
-        showroom = Showroom(
+        # سيقوم الموديل الآن آلياً بتحويل crn_document إلى Base64 عند الحفظ
+        showroom = Showroom.objects.create(
             name=showroom_name,
             location=location,
             crn=crn,
+            crn_document=crn_document, # نمرر الملف مباشرة للحقل الجديد
             image=showroom_image,
             phone1=phone1,
             phone2=phone2,
             is_approved=False
         )
-        # نمرر الملف للموديل بشكل مؤقت ليقوم بحفظه كـ Base64
-        showroom.crn_document_file = crn_document
-        showroom.save()
 
         user.showroom = showroom
         user.phone = phone
@@ -302,6 +300,7 @@ class SubmitShowroomIdentityView(APIView):
         user.is_phone_verified = False
         user.flag = False
         user.save()
+
 
         # إرسال رمز التحقق للهاتف
         user.generate_and_send_otp()

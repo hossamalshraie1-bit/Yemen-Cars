@@ -136,47 +136,50 @@ class IsPlatformSuperAdmin(permissions.BasePermission):
 
 class ServeShowroomDocumentView(APIView):
     """
-    خدمة توريد مستندات السجل التجاري بشكل آمن كلياً (Production-Grade).
-    المتطلبات:
-    - Authorization Header: Bearer <token>
-    - User Status: is_superuser = True
+    خدمة تحويل السجل التجاري (المشفر بـ Base64) إلى ملف حقيقي للتحميل.
+    تسمح للمدراء فقط بتحميل الملف مباشرة وباسم (اسم المعرض + رقم السجل).
     """
     permission_classes = [IsPlatformSuperAdmin]
-    throttle_classes = [throttling.UserRateThrottle] # حماية من هجمات الإغراق Enumeration
+    throttle_classes = [throttling.UserRateThrottle]
 
     def get(self, request, pk):
-        ip = request.META.get('REMOTE_ADDR')
+        import base64
+        from django.http import HttpResponse
         
-        # 1. جلب الكائن مع إخفاء الأخطاء التفصيلية (404 للجميع في حال عدم وجود الصلاحية أو الملف)
+        # 1. جلب بيانات المعرض
         showroom = get_object_or_404(Showroom, pk=pk)
-
-        # 2. التأكد من وجود ملف السجل
-        if not showroom.crn_document:
-            logger.error(f"FILE MISSING | Showroom: {pk} | Request by: {request.user.id} | IP: {ip}")
-            return Response(status=status.HTTP_404_NOT_FOUND)
-
-        # 3. تسجيل الوصول الناجح للأغراض الرقابية (Audit Log)
-        logger.info(f"SECURE ACCESS | Document Served | Showroom: {pk} | Admin: {request.user.id} | IP: {ip}")
+        
+        # 2. التأكد من وجود سجل تجاري مشفر
+        if not showroom.crn_document_base64:
+            return Response({"error": "لا يوجد سجل تجاري مرفوع لهذا المعرض."}, status=status.HTTP_404_NOT_FOUND)
 
         try:
-            # 4. إرسال الملف بشكل آمن كتحميل (Attachment)
-            # نفتح الملف برمجياً لمنع الوصول المباشر عبر الروابط العامة
-            file_handle = showroom.crn_document.open()
+            # 3. معالجة نص Base64 (إزالة البادئة data:image/webp;base64, إذا وجدت)
+            b64_data = showroom.crn_document_base64
+            if "," in b64_data:
+                b64_data = b64_data.split(",")[1]
             
-            response = FileResponse(
-                file_handle,
-                content_type='application/octet-stream', # فرض التعامل كملف خام للأمان
-                as_attachment=True,
-                filename=f"showroom_crn_{showroom.id}.png" # إخفاء الاسم الأصلي للملف على الخادم
-            )
+            # فك تشفير البيانات
+            decoded_file = base64.b64decode(b64_data)
             
-            # منع التخزين المؤقت للملفات الحساسة
+            # 4. تحديد اسم الملف (اسم المعرض + رقم السجل)
+            # تنظيف الاسم من الرموز التي قد تسبب مشاكل في المتصفح
+            safe_name = "".join(x for x in showroom.name if x.isalnum() or x in " -_")
+            filename = f"{safe_name}_CRN_{showroom.crn}.webp"
+            
+            # 5. إرسال الاستجابة كملف للتحميل
+            response = HttpResponse(decoded_file, content_type='image/webp')
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            
+            # منع التخزين المؤقت للأمان
             response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+            
+            logger.info(f"SECURE DOWNLOAD | Document Downloaded | Showroom: {pk} | Admin: {request.user.id}")
             return response
             
         except Exception as e:
-            logger.critical(f"SERVER ERROR serving file | Showroom: {pk} | Error: {str(e)}")
+            logger.critical(f"ERROR serving document to file | Showroom: {pk} | Error: {str(e)}")
             return Response(
-                {"detail": "حدث خطأ أثناء معالجة الطلب."}, 
+                {"detail": "حدث خطأ أثناء معالجة ملف السجل التجاري."}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )

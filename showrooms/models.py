@@ -48,28 +48,30 @@ class Showroom(models.Model):
     # يجب أن يكون فريداً (Unique) لضمان عدم تسجيل نفس المعرض مرتين
     crn = models.CharField(max_length=50, unique=True, verbose_name="CRN (Commercial Registration Number)")
     
-    # حقل السجل التجاري (تحويل لنظام Base64 كمسار آمن وثابت)
+    # حقل السجل التجاري (ملف محلي للمعالجة + تشفير Base64 للثبات)
+    crn_document = models.FileField(storage=private_storage, upload_to=showroom_doc_path, blank=True, null=True, verbose_name="ملف السجل التجاري")
     crn_document_base64 = models.TextField(blank=True, null=True, verbose_name="السجل التجاري (مشفر بموقع آمن)")
 
     def save(self, *args, **kwargs):
         from utils import upload_to_imgbb, convert_image_to_base64
         
-        # التأكد من تغيير الصورة (لتحديث الرابط الخارجي عند تغيير اللوجو)
+        # 1. فحص التغييرات للوجو (رفع لـ ImgBB)
         is_new_logo = False
         if self.image:
             if not self.pk:
                 is_new_logo = True
             else:
-                old_instance = Showroom.objects.get(pk=self.pk)
-                if old_instance.image != self.image:
+                try:
+                    old_instance = Showroom.objects.get(pk=self.pk)
+                    if old_instance.image != self.image:
+                        is_new_logo = True
+                except Showroom.DoesNotExist:
                     is_new_logo = True
 
-        # 1. لوجو المعرض (رفع لـ ImgBB عند الإضافة أو التغيير)
         if is_new_logo:
             new_img = compress_image(self.image, quality=80)
             if new_img:
                 self.image = new_img
-                # الرفع لـ ImgBB لضمان الثبات
                 try:
                     url = upload_to_imgbb(self.image)
                     if url:
@@ -77,11 +79,25 @@ class Showroom(models.Model):
                 except Exception as e:
                     print(f"Error uploading showroom logo to ImgBB: {e}")
 
-        # 2. السجلات التجارية (تحويل لـ Base64 لضمان الخصوصية والثبات)
-        if hasattr(self, 'crn_document_file') and self.crn_document_file:
-             self.crn_document_base64 = convert_image_to_base64(self.crn_document_file)
+        # 2. فحص التغييرات للسجل التجاري (تحويل لـ Base64)
+        is_new_doc = False
+        if self.crn_document:
+            if not self.pk:
+                is_new_doc = True
+            else:
+                try:
+                    old_instance = Showroom.objects.get(pk=self.pk)
+                    if old_instance.crn_document != self.crn_document:
+                        is_new_doc = True
+                except Showroom.DoesNotExist:
+                    is_new_doc = True
+        
+        if is_new_doc:
+             # نقوم بتحويله لـ Base64 لكي يحفظ في الحقل النصي للأبد
+             self.crn_document_base64 = convert_image_to_base64(self.crn_document)
 
         super().save(*args, **kwargs)
+
 
 
     # حالة موافقة الإدارة على المعرض
