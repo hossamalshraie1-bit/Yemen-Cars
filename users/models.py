@@ -187,7 +187,7 @@ class CustomUser(AbstractUser):
     def is_showroom_pending(self):
         """التحقق مما إذا كان طلب توثيق المعرض قيد الانتظار"""
         if self.showroom:
-            return bool(self.showroom.crn_document) and not self.showroom.is_approved
+            return bool(self.showroom.crn_document_base64) and not self.showroom.is_approved
         return False
 
     @property
