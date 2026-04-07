@@ -35,7 +35,7 @@ class CarListSerializer(serializers.ModelSerializer):
         model = Car
         fields = (
             'id', 'name', 'model', 'type', 'price',
-            'color', 'main_image', 'showroom_name',
+            'color', 'main_image', 'images', 'showroom_name',
             'owner_name', 'is_negotiable', 'showroom', 'owner', 'status'
         )
 
