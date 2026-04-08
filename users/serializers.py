@@ -196,13 +196,18 @@ class FavoriteSerializer(serializers.ModelSerializer):
         read_only_fields = ('user', 'created_at')
 
     def get_car_image(self, obj):
-        # محاولة جلب الصورة الأولى للسيارة
+        # 1. محاولة جلب الصورة الأولى للسيارة
         first_image = obj.car.images.first()
         if first_image:
+            # 2. إعطاء الأولوية للرابط الخارجي (ImgBB) لإصلاح مشكلة عدم ظهور الصور
+            if first_image.external_url:
+                return first_image.external_url
+            
+            # 3. العودة للرابط المحلي كخيار ثاني
             request = self.context.get('request')
-            if request:
+            if request and first_image.image:
                 return request.build_absolute_uri(first_image.image.url)
-            return first_image.image.url
+            return first_image.image.url if first_image.image else None
         return None
 
     def create(self, validated_data):
