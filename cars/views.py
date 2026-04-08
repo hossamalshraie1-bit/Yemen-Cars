@@ -17,7 +17,14 @@ class CarViewSet(viewsets.ModelViewSet):
     التحكم الكامل في السيارات (CRUD) مع نظام حماية متقدم.
     """
     def get_queryset(self):
-        queryset = Car.objects.select_related('owner', 'showroom').prefetch_related('images').all()
+        # نقوم بتحويل الموديل النصي إلى رقمي (Cast) لضمان دقة الترتيب (2025 قبل 2024)
+        from django.db.models.functions import Cast
+        from django.db.models import IntegerField
+        
+        queryset = Car.objects.annotate(
+            model_int=Cast('model', output_field=IntegerField())
+        ).select_related('owner', 'showroom').prefetch_related('images').all()
+        
         user = self.request.user
         include_sold = self.request.query_params.get('include_sold') == 'true'
         
@@ -70,9 +77,9 @@ class CarViewSet(viewsets.ModelViewSet):
 
     # محرك البحث والفلترة
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    filterset_fields = ['type', 'model', 'is_negotiable', 'import_status'] # تم إخراج showroom ليتم معالجته يدوياً في get_queryset
+    filterset_fields = ['type', 'model', 'is_negotiable', 'import_status']
     search_fields = ['name', 'description']
-    ordering_fields = ['price', 'created_at']
+    ordering_fields = ['price', 'created_at', 'model', 'model_int']
 
     def get_serializer_class(self):
         """اختيار السيريالايزر المناسب بناءً على نوع العملية"""
