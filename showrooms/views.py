@@ -1,4 +1,4 @@
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status, filters
 from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
@@ -17,6 +17,9 @@ class ShowroomViewSet(viewsets.ModelViewSet):
     """
     إدارة المعارض بدقة عالية وأداء محسن.
     """
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['name']
+
     def get_queryset(self):
         qs = Showroom.objects.annotate(
             cars_count_attr=Count('cars')
