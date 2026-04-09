@@ -111,22 +111,19 @@ class ShowroomViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], permission_classes=[permissions.IsAuthenticated, IsShowroomManagerOrAdmin])
     def staff(self, request, pk=None):
-        """إدارة طاقم عمل المعرض (رؤية، إضافة، حذف)"""
+        """عرض الموظفين أو إرسال دعوة انضمام"""
         showroom = self.get_object()
-        from users.models import CustomUser
+        from users.models import CustomUser, Notification
         from users.serializers import UserProfileSerializer
 
-        # 1. جلب طاقم العمل الحالي
         if request.method == 'GET':
             staff = showroom.managers.all()
             serializer = UserProfileSerializer(staff, many=True)
             return Response(serializer.data)
 
-        # 2. إضافة موظف جديد (للمالك فقط)
         if request.method == 'POST':
-            # التحقق من أن المستخدم الحالي هو المالك (موثق)
             if not request.user.flag:
-                return Response({"detail": "فقط صاحب المعرض الموثق يمكنه إضافة موظفين."}, status=status.HTTP_403_FORBIDDEN)
+                return Response({"detail": "فقط صاحب المعرض الموثق يمكنه إرسال دعوات انضمام."}, status=status.HTTP_403_FORBIDDEN)
 
             username = request.data.get('username')
             email = request.data.get('email')
@@ -134,58 +131,119 @@ class ShowroomViewSet(viewsets.ModelViewSet):
             if not username or not email:
                 return Response({"detail": "يرجى إدخال اسم المستخدم والبريد الإلكتروني معاً."}, status=status.HTTP_400_BAD_REQUEST)
 
-            # التحقق من سقف الموظفين (بحد أقصى 2 موظفين غير المالك)
             staff_count = showroom.managers.filter(flag=False).count()
             if staff_count >= 2:
                 return Response({"detail": "لقد وصلت للحد الأقصى المسموح به من الموظفين (2 موظفين فقط)."}, status=status.HTTP_400_BAD_REQUEST)
 
             try:
-                # التحقق من تطابق اليوزر نيم والإيميل لنفس الشخص لزيادة الأمان
-                user_to_add = CustomUser.objects.get(username=username, email=email)
+                user_to_invite = CustomUser.objects.get(username=username, email=email)
             except CustomUser.DoesNotExist:
-                return Response({"detail": "لم يتم العثور على مستخدم يطابق هذه البيانات (الاسم والبريد معاً)."}, status=status.HTTP_404_NOT_FOUND)
+                return Response({"detail": "لم يتم العثور على مستخدم يطابق هذه البيانات."}, status=status.HTTP_404_NOT_FOUND)
 
-            # قيود الإضافة:
-            # - لا يكون بائعاً فردياً
-            # - لا يكون صاحب معرض آخر
-            if user_to_add.flag:
-                return Response({"detail": "لا يمكن إضافة مستخدم موثق كبائع فردي أو صاحب معرض آخر كموظف."}, status=status.HTTP_400_BAD_REQUEST)
+            if user_to_invite.flag:
+                return Response({"detail": "لا يمكن إضافة بائع فردي أو صاحب معرض آخر كموظف."}, status=status.HTTP_400_BAD_REQUEST)
             
-            if user_to_add.showroom:
+            if user_to_invite.showroom:
                 return Response({"detail": "هذا المستخدم مرتبط بمعرض آخر بالفعل."}, status=status.HTTP_400_BAD_REQUEST)
 
-            # إضافة الموظف
-            user_to_add.showroom = showroom
-            user_to_add.save()
-
-            from users.models import Notification
+            # إرسال دعوة عبر نظام الإشعارات
             Notification.objects.create(
-                user=user_to_add,
-                title="تمت إضافتك إلى طاقم عمل",
-                message=f"لقد قام {request.user.name} بإضافتك إلى طاقم عمل معرض '{showroom.name}'."
+                user=user_to_invite,
+                title=f"دعوة انضمام: {showroom.name}",
+                message=f"قام {request.user.name} بدعوتك للانضمام إلى طاقم عمل معرض '{showroom.name}'. هل تقبل هذه الدعوة؟|INVITE_SHOWROOM:{showroom.id}"
             )
 
-            return Response({"detail": f"تم إضافة {user_to_add.name} إلى طاقم العمل بنجاح."}, status=status.HTTP_200_OK)
+            return Response({"detail": f"تم إرسال دعوة انضمام إلى {user_to_invite.name} بنجاح."}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def staff_accept(self, request, pk=None):
+        """قبول دعوة الانضمام للمعرض"""
+        showroom = self.get_object()
+        user = request.user
+
+        if user.showroom:
+            return Response({"detail": "أنت مرتبك بمعرض آخر بالفعل."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        user.showroom = showroom
+        user.is_phone_verified = True
+        user.save()
+
+        # إشعار لصاحب المعرض
+        from users.models import Notification
+        for owner in showroom.managers.filter(flag=True):
+            Notification.objects.create(
+                user=owner,
+                title="تم قبول دعوة الانضمام",
+                message=f"لقد قام {user.name} بقبول دعوتك وانضم رسمياً لطاقم عمل المعرض."
+            )
+
+        return Response({"detail": f"لقد انضممت بنجاح إلى معرض {showroom.name}."}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def staff_reject(self, request, pk=None):
+        """رفض دعوة الانضمام للمعرض"""
+        showroom = self.get_object()
+        user = request.user
+
+        from users.models import Notification
+        for owner in showroom.managers.filter(flag=True):
+            Notification.objects.create(
+                user=owner,
+                title="تم رفض دعوة الانضمام",
+                message=f"نعتذر، لقد قام {user.name} برفض دعوتك للانضمام إلى المعرض."
+            )
+
+        return Response({"detail": "تم رفض الدعوة بنجاح."}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def staff_leave(self, request):
+        """مغادرة المعرض الحالي اختيارياً (للموظفين فقط)"""
+        user = request.user
+        if not user.showroom:
+            return Response({"detail": "أنت لست مرتبطاً بأي معرض."}, status=status.HTTP_400_BAD_REQUEST)
+        
+        if user.flag:
+            return Response({"detail": "لا يمكن لمالك المعرض المغادرة بهذه الطريقة."}, status=status.HTTP_400_BAD_REQUEST)
+
+        showroom = user.showroom
+        user.showroom = None
+        user.save()
+
+        from users.models import Notification
+        for owner in showroom.managers.filter(flag=True):
+            Notification.objects.create(
+                user=owner,
+                title="غادر موظف المعرض",
+                message=f"لقد قام الموظف {user.name} بمغادرة طاقم عمل المعرض اختيارياً."
+            )
+
+        return Response({"detail": "لقد قمت بمغادرة المعرض بنجاح."}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['delete'], url_path='staff/(?P<user_id>[0-9]+)', permission_classes=[permissions.IsAuthenticated, IsShowroomManagerOrAdmin])
     def remove_staff(self, request, pk=None, user_id=None):
-        """حذف موظف من المعرض (للمالك فقط)"""
+        """طرد موظف من المعرض (للمالك فقط)"""
         showroom = self.get_object()
-        from users.models import CustomUser
+        from users.models import CustomUser, Notification
 
         if not request.user.flag:
             return Response({"detail": "فقط صاحب المعرض الموثق يمكنه حذف الموظفين."}, status=status.HTTP_403_FORBIDDEN)
 
         user_to_remove = get_object_or_404(CustomUser, id=user_id, showroom=showroom)
         
-        # لا يمكن للمالك حذف نفسه
         if user_to_remove == request.user:
             return Response({"detail": "لا يمكنك حذف نفسك من المعرض."}, status=status.HTTP_400_BAD_REQUEST)
 
         user_to_remove.showroom = None
         user_to_remove.save()
 
-        return Response({"detail": "تم إزالة الموظف من طاقم العمل بنجاح."}, status=status.HTTP_200_OK)
+        # إشعار للموظف المطرود
+        Notification.objects.create(
+            user=user_to_remove,
+            title="تم إنهاء عملك",
+            message=f"لقد قام صاحب معرض '{showroom.name}' بإزالتك من طاقم عمل المعرض."
+        )
+
+        return Response({"detail": "تم إزالة الموظف من طاقم العمل بنجاح ونظراً لإزالته أرسلنا له إشعاراً بذلك."}, status=status.HTTP_200_OK)
 
 import logging
 from rest_framework import permissions, status, throttling
