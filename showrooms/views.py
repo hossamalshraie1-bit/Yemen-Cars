@@ -109,6 +109,84 @@ class ShowroomViewSet(viewsets.ModelViewSet):
             'data': ShowroomDetailSerializer(showroom, context={'request': request}).data
         }, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=['get', 'post'], permission_classes=[permissions.IsAuthenticated, IsShowroomManagerOrAdmin])
+    def staff(self, request, pk=None):
+        """إدارة طاقم عمل المعرض (رؤية، إضافة، حذف)"""
+        showroom = self.get_object()
+        from users.models import CustomUser
+        from users.serializers import UserProfileSerializer
+
+        # 1. جلب طاقم العمل الحالي
+        if request.method == 'GET':
+            staff = showroom.managers.all()
+            serializer = UserProfileSerializer(staff, many=True)
+            return Response(serializer.data)
+
+        # 2. إضافة موظف جديد (للمالك فقط)
+        if request.method == 'POST':
+            # التحقق من أن المستخدم الحالي هو المالك (موثق)
+            if not request.user.flag:
+                return Response({"detail": "فقط صاحب المعرض الموثق يمكنه إضافة موظفين."}, status=status.HTTP_403_FORBIDDEN)
+
+            username = request.data.get('username')
+            email = request.data.get('email')
+            
+            if not username or not email:
+                return Response({"detail": "يرجى إدخال اسم المستخدم والبريد الإلكتروني معاً."}, status=status.HTTP_400_BAD_REQUEST)
+
+            # التحقق من سقف الموظفين (بحد أقصى 2 موظفين غير المالك)
+            staff_count = showroom.managers.filter(flag=False).count()
+            if staff_count >= 2:
+                return Response({"detail": "لقد وصلت للحد الأقصى المسموح به من الموظفين (2 موظفين فقط)."}, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                # التحقق من تطابق اليوزر نيم والإيميل لنفس الشخص لزيادة الأمان
+                user_to_add = CustomUser.objects.get(username=username, email=email)
+            except CustomUser.DoesNotExist:
+                return Response({"detail": "لم يتم العثور على مستخدم يطابق هذه البيانات (الاسم والبريد معاً)."}, status=status.HTTP_404_NOT_FOUND)
+
+            # قيود الإضافة:
+            # - لا يكون بائعاً فردياً
+            # - لا يكون صاحب معرض آخر
+            if user_to_add.flag:
+                return Response({"detail": "لا يمكن إضافة مستخدم موثق كبائع فردي أو صاحب معرض آخر كموظف."}, status=status.HTTP_400_BAD_REQUEST)
+            
+            if user_to_add.showroom:
+                return Response({"detail": "هذا المستخدم مرتبط بمعرض آخر بالفعل."}, status=status.HTTP_400_BAD_REQUEST)
+
+            # إضافة الموظف
+            user_to_add.showroom = showroom
+            user_to_add.save()
+
+            from users.models import Notification
+            Notification.objects.create(
+                user=user_to_add,
+                title="تمت إضافتك إلى طاقم عمل",
+                message=f"لقد قام {request.user.name} بإضافتك إلى طاقم عمل معرض '{showroom.name}'."
+            )
+
+            return Response({"detail": f"تم إضافة {user_to_add.name} إلى طاقم العمل بنجاح."}, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['delete'], url_path='staff/(?P<user_id>[0-9]+)', permission_classes=[permissions.IsAuthenticated, IsShowroomManagerOrAdmin])
+    def remove_staff(self, request, pk=None, user_id=None):
+        """حذف موظف من المعرض (للمالك فقط)"""
+        showroom = self.get_object()
+        from users.models import CustomUser
+
+        if not request.user.flag:
+            return Response({"detail": "فقط صاحب المعرض الموثق يمكنه حذف الموظفين."}, status=status.HTTP_403_FORBIDDEN)
+
+        user_to_remove = get_object_or_404(CustomUser, id=user_id, showroom=showroom)
+        
+        # لا يمكن للمالك حذف نفسه
+        if user_to_remove == request.user:
+            return Response({"detail": "لا يمكنك حذف نفسك من المعرض."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user_to_remove.showroom = None
+        user_to_remove.save()
+
+        return Response({"detail": "تم إزالة الموظف من طاقم العمل بنجاح."}, status=status.HTTP_200_OK)
+
 import logging
 from rest_framework import permissions, status, throttling
 from django.http import FileResponse
